@@ -97,10 +97,22 @@ Minimum verification set before delivering:
 - Every time × weather combination driven once to catch thrown exceptions
 - A mobile aspect (390×844) shot to confirm the subject is not cropped
 - The single-file build opened from `file://` or a **fresh** static server port
+- The state actually converged — read a value back (`__settle()` return), don't assume the wait
+  was long enough
 
 ## Hard-Won Rules
 
 These are the mistakes that actually cost time. Each one has a concrete symptom.
+
+### Verification
+
+**`requestAnimationFrame` fires ~1×/sec in headless — waiting does not converge transitions.**
+Headless Chromium has no compositor producing frames, so a lerped day→night state machine still
+shows its *initial* colors after any amount of waiting. There is no error and the UI buttons look
+correct, so the image reads as a wrong palette rather than a stale one. Expose a
+`window.__settle(steps)` that runs the same lerps in a tight loop against a fixed `dt` and calls
+`composer.render()` once, then invoke it from the capture script and assert on its return value.
+See `references/verification.md`.
 
 ### Color space and tone mapping
 

@@ -10,6 +10,13 @@ repeatable workflow with the concrete failure modes documented.
 
 ---
 
+![Dusk, the café diorama with the personal workspace annex](./screenshots/hero_dusk.jpg)
+
+*Dusk. Built with this skill — day/night × weather state machine, animated pedestrians,
+procedural textures, one offline HTML file.*
+
+---
+
 ## What's in here
 
 ```

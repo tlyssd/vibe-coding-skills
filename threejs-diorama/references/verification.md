@@ -129,6 +129,65 @@ node capture.mjs http://127.0.0.1:8810/index.html /tmp/scene.png night rain
 SwiftShader renders at roughly 2–5 FPS. A page that needs 500 ms of real GPU time needs 9+ seconds
 here. Do not shorten the waits; instead script one state per invocation and run several.
 
+### The trap: `requestAnimationFrame` barely fires in headless
+
+Waiting is not enough when the scene animates through **interpolated state**. New headless Chromium
+has no compositor driving frames, so `requestAnimationFrame` callbacks fire roughly **once per
+second** — measured directly:
+
+```js
+// 1 rAF callback per second, not 60
+await evaluate(`new Promise(r => {
+  let n = 0; const s = performance.now();
+  const f = () => { n++; performance.now() - s < 1000 ? requestAnimationFrame(f) : r(n); };
+  requestAnimationFrame(f);
+})`);
+```
+
+With `k = 1 - exp(-2.6 * dt)` per frame and ~1 frame/sec, a day→night transition needs hundreds of
+seconds to converge. A screenshot taken after 7 s shows the **initial** colors, not the ones you
+clicked.
+
+The symptom is deceptive: no console error, the UI buttons show the right active state, and the
+image looks like a plausible-but-wrong palette. Days can be lost tuning colors that were never
+applied.
+
+**Fix: expose a synchronous settle hook.** Drive the same lerps the render loop drives, in a tight
+loop, then render once:
+
+```js
+window.__settle = function (steps = 400) {
+  for (let i = 0; i < steps; i++) {
+    const k = 1 - Math.exp(-2.6 * 0.05);   // fixed step, matches the loop
+    state.skyTop.lerp(target.skyTop, k);
+    state.fog.lerp(target.fog, k);
+    // ...every lerped field, including scalar ones
+  }
+  // push to uniforms / materials exactly as the frame does
+  skyUniforms.topColor.value.copy(state.skyTop);
+  scene.fog.color.copy(state.fog);
+  // ...
+  composer.render();          // bypass rAF entirely
+  return { skyTop: state.skyTop.getHexString() };
+};
+```
+
+Then in the capture script:
+
+```js
+await evaluate(`window.__settle ? window.__settle(400) : 'no-hook'`);
+await sleep(300);
+```
+
+Confirm it worked by reading a value back rather than trusting the image — `__settle` returning
+`skyTop` is enough. If the returned hex still matches the pre-switch palette, the hook is not
+wired up.
+
+Continuous animation (walking pedestrians, rain, flicker) still needs real frames. `__settle` only
+fixes **state that converges to a target**; for motion, add a separate `window.__advance(seconds)`
+that steps the animation with a fixed `dt`.
+
+
 ### Capturing multiple states
 
 Do not try to capture nine screenshots in one process — the DevTools connection often times out

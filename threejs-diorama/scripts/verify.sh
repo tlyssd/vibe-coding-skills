@@ -164,8 +164,19 @@ const drove = await evaluate(`
   })()
 `);
 
-// State transitions are lerped; let them converge.
-await sleep(7000);
+// State transitions are lerped, and headless Chromium fires requestAnimationFrame only about
+// once per second (no compositor), so waiting does NOT converge them. Call the scene's settle
+// hook if it exposes one; otherwise fall back to a timed wait.
+const settled = await evaluate(`
+  (() => {
+    if (typeof window.__settle !== 'function') return 'no-hook';
+    const r = window.__settle(400);
+    return 'settled ' + JSON.stringify(r);
+  })()
+`);
+if (String(settled).startsWith('no-hook')) {
+  await sleep(7000);
+}
 
 // Report whether the scene exposed its debug handles.
 const handles = await evaluate(
@@ -181,6 +192,7 @@ fs.writeFileSync(out, Buffer.from(shot.result.data, 'base64'));
 
 console.log(`saved    ${out}`);
 console.log(`controls ${drove}`);
+console.log(`state    ${settled}`);
 console.log(`handles  ${handles}`);
 console.log(`errors   ${errors.length ? JSON.stringify(errors) : 'none'}`);
 
