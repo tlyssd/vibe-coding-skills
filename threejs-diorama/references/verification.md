@@ -282,7 +282,8 @@ Inspect every screenshot for these. Each has a characteristic cause.
 | Symptom | Likely cause |
 |---------|--------------|
 | Object appears to float | No support column/brace reaching the ground |
-| Sky is flat gray | Sky gradient mapped to the wrong `y` range, or sRGB output not linearized |
+| Sky is flat gray | Sky gradient mapped to the wrong `y` range |
+| Sky is pure black at night | Manual `pow(col, 2.2)` in the sky shader — double gamma |
 | Sign text smeared into stripes | Mipmaps on a thin-stroke canvas texture |
 | Feet sink into or hover above ground | Rigid leg rotation without body dip compensation |
 | Shoe detached from leg | Shoe parented to the root instead of the leg |

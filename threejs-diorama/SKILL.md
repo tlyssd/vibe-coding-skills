@@ -116,11 +116,34 @@ See `references/verification.md`.
 
 ### Color space and tone mapping
 
+**Never `pow(col, 2.2)` in a fullscreen shader that goes through `EffectComposer`.** This is the
+single most expensive mistake in the whole document, because it fails *quietly* and looks like a
+design choice.
+
+`ShaderMaterial` fragment output is treated as **linear**. `OutputPass` (or the renderer's output
+color space) converts the whole frame to sRGB once. Adding `col = pow(col, vec3(2.2))` at the end
+of your shader gamma-encodes twice. Dark values collapse to black — a night sky at `#2a1c38` arrives
+as `(1,0,1)` and the entire upper half of the frame reads as empty black. Day scenes just look
+muddy and desaturated, which is easy to mistake for "the palette needs tuning".
+
+Measured on the same frame, same uniforms:
+
+| Shader | Sampled sky (top of frame) |
+|--------|---------------------------|
+| `pow(col, 2.2)` present | `(2, 0, 2)` |
+| line removed | `(43, 25, 63)` |
+
+The fix is to delete the line and let `OutputPass` do the conversion. It is never correct to
+pre-compensate here — if the scene looks dark, the bug is the extra gamma, not the palette. Do not
+"fix" it by brightening the palette; that just hides it and leaves the image washed out.
+
+Verify by sampling: a night sky should land somewhere around `(20,14,33)`–`(50,30,50)`, not below
+`(5,5,5)`.
+
 - **ACES desaturates hard.** Colors chosen in sRGB will render noticeably grayer. Compensate by
   picking more saturated source values (roughly +15–25% saturation) rather than cranking exposure.
-- **Custom shaders must output linear.** If a `ShaderMaterial` writes sRGB hex values directly,
-  `toneMapping` + `OutputPass` will double-process them and the result looks washed out or muddy.
-  Convert first: `col = pow(clamp(col, 0.0, 1.0), vec3(2.2));`
+- **Custom shaders output linear — pass colors through unchanged.** Let `OutputPass` do the single
+  sRGB conversion. See the gamma rule above: adding `pow(col, 2.2)` here is the bug, not the fix.
 - **Sky gradient must map to the visible range.** A sky sphere's local `vDir.y` under a
   downward-looking orbit camera only spans roughly `[-0.85, -0.3]`. Mapping `(y + 0.85) / 1.0`
   therefore never reaches the top color — the whole sky renders as the dim bottom color and reads

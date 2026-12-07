@@ -118,9 +118,10 @@ const sky = new THREE.Mesh(
         // as one flat dim color.
         float h = clamp((vWorldDir.y + 0.88) / 0.62, 0.0, 1.0);
         vec3 col = mix(bottomColor, topColor, pow(h, 1.05));
-        // Colors above are sRGB hex. Convert to linear before output,
-        // otherwise toneMapping + OutputPass double-process and it goes gray.
-        col = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+        // Output linear, unchanged. OutputPass converts the frame to sRGB
+        // exactly once. Do NOT pow(2.2) here: ShaderMaterial output is already
+        // treated as linear, so this line used to encode twice and crushed
+        // dark values to pure black -- a night sky arrived as (1,0,1).
         gl_FragColor = vec4(col, 1.0);
       }
     `,

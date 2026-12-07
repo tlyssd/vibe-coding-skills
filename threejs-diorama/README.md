@@ -10,13 +10,6 @@ repeatable workflow with the concrete failure modes documented.
 
 ---
 
-![Dusk, the café diorama with the personal workspace annex](./screenshots/hero_dusk.jpg)
-
-*Dusk. Built with this skill — day/night × weather state machine, animated pedestrians,
-procedural textures, one offline HTML file.*
-
----
-
 ## What's in here
 
 ```
@@ -141,8 +134,10 @@ These are the ones that cost the most time. Full list in `SKILL.md`.
 
 - **Pick the palette before placing materials.** Retrofitting across 40+ hardcoded colors is far
   more expensive than choosing up front.
-- **Custom shaders must output linear color.** Writing sRGB hex directly gets double-processed by
-  tone mapping and reads washed out: `col = pow(col, vec3(2.2))`.
+- **Custom shaders output linear — do not `pow(col, 2.2)`.** `ShaderMaterial` output is already
+  treated as linear and `OutputPass` converts the frame to sRGB once. Adding a manual gamma
+  encodes twice, crushing a night sky to pure black while day scenes just look muddy. This was the
+  most expensive bug in the build, and it reads as a palette problem rather than a color-space one.
 - **Map the sky gradient to the camera's visible range.** Under an orbit camera looking down, a sky
   sphere's `y` only spans about `[-0.85, -0.30]`; mapping `(y+0.85)/1.0` never reaches the top
   color and the sky renders flat gray.
